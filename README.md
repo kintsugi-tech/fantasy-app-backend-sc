@@ -263,10 +263,24 @@ pnpm check-deploy:localhost
 
 | Network                        | `ResultsRegistry`                            | `Predictions`                                |
 | ------------------------------ | -------------------------------------------- | -------------------------------------------- |
+| Injective EVM mainnet (`1776`) | `0x7f14240716CD3cF7655246a1bfC50E6A72cBc3D5` | `0x6e4BB46425Cb2eD4d02e5BCF36039a08dE63613c` |
 | Injective EVM testnet (`1439`) | `0x5E482d982f71158cBe1C811cD6086865bDF5D678` | `0xe6189297DF3B228248491c6D7AaDA78f90e09c51` |
 
+Mainnet: deployed on 2026-12-14 from tag `v1.0.0` (blocks `195964898` and `195964907`, deployer
+`0x6Fd2A927F8E747C9f5a345aAe43121a1EAca83E1`, which holds no role), with
+`ignition/parameters/mainnet.json`: 2-day admin delay, 24 h correction window and finalization
+delay, 7-day postpone window. Role holders on both contracts:
+
+| Role                   | Holder                                                          |
+| ---------------------- | --------------------------------------------------------------- |
+| `DEFAULT_ADMIN_ROLE`   | `0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9` (Safe, 2-of-3)     |
+| `STEWARD_ROLE`         | `0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9` (Safe, 2-of-3)     |
+| `OPERATOR_ROLE`        | `0xaBc4f7379D4679c8A1d6E00cC039A700fc4Bd17E`                    |
+| `RESULTS_RELAYER_ROLE` | `0x1D9773A8ed93D272cb1CA1BA84a62239B1Ed9C5D` (registry only)    |
+| `SUBMITTER_ROLE`       | `0x886CE3e46Ff13210E1716dAcd9b781C1666a6003` (Predictions only) |
+
 Testnet parameters: `ignition/parameters/testnet.json` (1 h correction window and finalization
-delay, no admin delay). Not deployed on mainnet yet.
+delay, no admin delay).
 
 ## Deploy
 
@@ -278,7 +292,7 @@ cp .env.example .env                                            # RPC + testnet 
 # admin + role holders in ignition/parameters/testnet.json (template: testnet.example.json)
 pnpm deploy:testnet
 pnpm check-deploy:testnet                                       # admin, roles, parameters
-pnpm hardhat ignition verify chain-1439                         # Blockscout
+pnpm hardhat ignition verify chain-1439 --network injectiveTestnet  # Blockscout
 pnpm export-abi
 ```
 
@@ -290,10 +304,33 @@ then reports deploys as dropped.
 The admin and every role holder are constructor arguments, so the account that deploys gets no
 role and only pays the gas. Anyone can deploy: us, or an account Injective authorized.
 
-1. Ask Injective whether deployment is permissioned (EVM `authorized_deployers`): either our
-   deployer gets authorized, or an authorized account deploys for us.
-2. Fill `ignition/parameters/mainnet.json` from `mainnet.example.json`: admin = the admin Safe
-   (2-of-3), `adminDelay` = 2 days, the worker keys, steward = the steward Safe (2-of-3).
+1. Check that contract creation is open, right before deploying: it is a governance parameter of
+   the EVM module.
+
+   ```bash
+   curl -s https://sentry.lcd.injective.network/injective/evm/v1/params \
+     | jq '.params | {permissioned, enable_create}'
+   ```
+
+   With `permissioned: false` and `enable_create: true` (the case on mainnet and testnet as of
+   2026-12-11) any account can deploy, and the `authorized_deployers` list is not applied: we
+   deploy ourselves. With `permissioned: true` only the addresses in `authorized_deployers` can
+   deploy: either Injective adds our deployer, or an authorized account deploys for us (third-party
+   case in step 3).
+2. Check `ignition/parameters/mainnet.json` (template: `mainnet.example.json`): `adminDelay` =
+   2 days, correction window and finalization delay 24 h, and these holders:
+
+   | Parameter        | Address                                      |
+   | ---------------- | -------------------------------------------- |
+   | `admin`          | `0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9` |
+   | `steward`        | `0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9` |
+   | `operator`       | `0xaBc4f7379D4679c8A1d6E00cC039A700fc4Bd17E` |
+   | `resultsRelayer` | `0x1D9773A8ed93D272cb1CA1BA84a62239B1Ed9C5D` |
+   | `submitter`      | `0x886CE3e46Ff13210E1716dAcd9b781C1666a6003` |
+
+   Admin and steward are the same Safe (2-of-3), the one used on testnet: it exists at the same
+   address on mainnet, with the same three owners and threshold 2. Check it again before
+   deploying (`getOwners()`, `getThreshold()` on chain 1776).
 3. Deploy from a tagged commit:
    - **we deploy:** `pnpm hardhat keystore set INJECTIVE_MAINNET_DEPLOYER_KEY`, then
      `pnpm deploy:mainnet`;
@@ -304,8 +341,10 @@ role and only pays the gas. Anyone can deploy: us, or an account Injective autho
    `M2_PREDICTIONS`, `M2_DEPLOYER`, `M2_FROM_BLOCK`). It fails if the admin, its delay, any role
    holder or parameter differs, if an admin transfer is pending, if a contract is paused, or if any
    other address (the deployer included) holds a role.
-5. Verify the sources on Blockscout (`pnpm hardhat ignition verify chain-1776`, or by address if
-   the journal is elsewhere): verification does not require being the deployer.
+5. Verify the sources on Blockscout (`pnpm hardhat ignition verify chain-1776 --network
+   injectiveMainnet`, or by address if the journal is elsewhere): verification does not require
+   being the deployer. Without `--network`, Hardhat uses the local `default` network (chain 31337)
+   and fails with HHE80000.
 6. Fund the worker keys with INJ, run `pnpm export-abi`, commit `ignition/deployments/chain-1776`
    when we hold the journal.
 

@@ -75,7 +75,8 @@ export default defineConfig({
         blockscout: {
           name: 'Injective Blockscout',
           url: 'https://blockscout.injective.network/',
-          apiUrl: 'https://blockscout-api.injective.network/api',
+          // Not blockscout-api.injective.network: that host serves another certificate.
+          apiUrl: 'https://blockscout.injective.network/api',
         },
       },
     },

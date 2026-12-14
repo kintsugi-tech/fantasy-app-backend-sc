@@ -1,0 +1,13 @@
+{
+  "M2": {
+    "admin": "0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9",
+    "adminDelay": 172800,
+    "postponeWindow": "604800n",
+    "finalizationDelay": "86400n",
+    "correctionWindow": "86400n",
+    "operator": "0xaBc4f7379D4679c8A1d6E00cC039A700fc4Bd17E",
+    "resultsRelayer": "0x1D9773A8ed93D272cb1CA1BA84a62239B1Ed9C5D",
+    "submitter": "0x886CE3e46Ff13210E1716dAcd9b781C1666a6003",
+    "steward": "0xC81BA711Ae94Ca659957058c6E143DC8d19Fddd9"
+  }
+}
